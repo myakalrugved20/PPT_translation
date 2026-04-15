@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PPTX Translator</title>
+  <link rel="stylesheet" href="/static/style.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+</head>
+<body>
+
+  <!-- ═══════ TOP BAR ═══════ -->
+  <div id="top-bar">
+    <div id="app-title">PPTX Translator</div>
+    <div id="session-info" class="hidden">
+      <span id="session-filename"></span>
+      <span id="save-indicator" class="hidden">Saved</span>
+    </div>
+  </div>
+
+  <!-- ═══════ UPLOAD VIEW ═══════ -->
+  <div id="upload-view" class="view">
+    <div class="upload-container">
+      <h1>PPTX Translator</h1>
+      <p class="subtitle">Upload a PowerPoint presentation to translate</p>
+
+      <div class="lang-row">
+        <div class="lang-select">
+          <label for="source-lang">From</label>
+          <select id="source-lang">
+            <option value="ja" selected>Japanese</option>
+            <option value="auto">Auto-detect</option>
+          </select>
+        </div>
+        <span class="arrow">&rarr;</span>
+        <div class="lang-select">
+          <label for="target-lang">To</label>
+          <select id="target-lang">
+            <option value="en" selected>English</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="drop-zone" tabindex="0">
+        <div class="drop-icon">&#128196;</div>
+        <p>Drag & drop a .pptx file here<br><span class="small">or click to browse</span></p>
+      </div>
+      <input type="file" id="file-input" accept=".pptx" hidden/>
+
+      <div id="file-info" class="hidden">
+        <span id="file-name"></span>
+        <button id="file-clear" title="Remove">&times;</button>
+      </div>
+
+      <button id="upload-btn" class="btn-primary" disabled>Upload & Process</button>
+
+      <div id="upload-loading" class="hidden">
+        <div class="spinner"></div>
+        <p>Parsing presentation...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════ WORKSPACE (after upload) ═══════ -->
+  <div id="workspace" class="hidden">
+
+    <!-- Left: Filmstrip -->
+    <div id="filmstrip">
+      <div id="filmstrip-header">
+        <span>Slides</span>
+        <span id="slide-counter"></span>
+      </div>
+      <div id="filmstrip-list"></div>
+      <div id="filmstrip-footer">
+        <button id="btn-process" class="btn-primary btn-sm">Process All</button>
+        <div id="batch-progress" class="hidden">
+          <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+          <span id="progress-text">0 / 0</span>
+        </div>
+        <button id="btn-export" class="btn-success btn-sm hidden">Export PPTX</button>
+      </div>
+    </div>
+
+    <!-- Right: Slide content -->
+    <div id="slide-content">
+
+      <!-- Stage tabs -->
+      <div id="stage-tabs">
+        <button class="stage-tab active" data-tab="overview">Overview</button>
+        <button class="stage-tab" data-tab="text-edit">Editable Text</button>
+        <button class="stage-tab" data-tab="image-edit">Image Text</button>
+      </div>
+
+      <!-- ── Overview Tab ── -->
+      <div id="tab-overview" class="tab-content">
+        <!-- BEFORE PROCESSING: simple thumbnail + stats -->
+        <div id="overview-simple-view" class="overview-layout">
+          <div id="overview-preview">
+            <img id="overview-thumbnail" alt="Slide preview"/>
+          </div>
+          <div id="overview-stats">
+            <h3>Slide Info</h3>
+            <div class="stat-row"><span>Text paragraphs:</span><span id="stat-text-count">0</span></div>
+            <div class="stat-row"><span>Images:</span><span id="stat-image-count">0</span></div>
+            <div class="stat-row"><span>Text status:</span><span id="stat-text-status">-</span></div>
+            <div class="stat-row"><span>Image status:</span><span id="stat-image-status">-</span></div>
+          </div>
+        </div>
+
+        <!-- AFTER PROCESSING: side-by-side editor -->
+        <div id="overview-sbs-view" class="side-by-side-layout hidden">
+          <div class="sbs-pane sbs-original">
+            <div class="sbs-header">Original</div>
+            <div class="sbs-canvas-wrap">
+              <img id="overview-original-thumb" alt="Original slide"/>
+            </div>
+          </div>
+          <div class="sbs-pane sbs-translated">
+            <div class="sbs-header">Translated (editable)</div>
+            <div class="sbs-canvas-wrap" id="overview-canvas-wrap">
+              <canvas id="overview-fabric-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Editable Text Tab ── -->
+      <div id="tab-text-edit" class="tab-content hidden">
+        <div class="text-edit-header">
+          <span id="text-edit-count"></span>
+        </div>
+        <div id="text-edit-layout">
+          <div id="text-original-panel">
+            <h3>Original</h3>
+            <div id="text-original-list"></div>
+          </div>
+          <div id="text-translated-panel">
+            <h3>Translated</h3>
+            <div id="text-translated-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Image Text Tab (Fabric.js Editor) ── -->
+      <div id="tab-image-edit" class="tab-content hidden">
+        <div class="image-edit-header">
+          <select id="image-select"></select>
+          <div class="image-controls">
+            <button id="btn-toggle-regions" class="btn-sm" title="Toggle region boxes">Regions</button>
+            <button id="btn-render-preview" class="btn-sm btn-primary" title="Server-side render preview">Render Preview</button>
+          </div>
+        </div>
+        <div id="image-edit-layout">
+          <!-- Side-by-side image preview (left=original, right=editable) -->
+          <div id="image-sbs-area" class="side-by-side-layout">
+            <div class="sbs-pane sbs-original">
+              <div class="sbs-header">Original</div>
+              <div class="sbs-canvas-wrap">
+                <img id="image-original-img" alt="Original image"/>
+              </div>
+            </div>
+            <div class="sbs-pane sbs-translated">
+              <div class="sbs-header">Translated (editable)</div>
+              <div class="sbs-canvas-wrap" id="image-preview-panel">
+                <div id="fabric-wrapper">
+                  <canvas id="fabric-canvas"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="image-layer-panel">
+            <!-- Properties panel for selected object -->
+            <div id="props-panel" class="hidden">
+              <h3>Selected Region</h3>
+              <div class="props-fields">
+                <label>Original</label>
+                <div id="prop-original" class="prop-readonly"></div>
+                <label>Translation</label>
+                <textarea id="prop-text" rows="3"></textarea>
+                <div class="layer-row">
+                  <label>Size</label>
+                  <input type="number" id="prop-fontsize" min="6" max="200" style="width:60px"/>
+                  <label>Color</label>
+                  <input type="color" id="prop-color"/>
+                </div>
+                <div class="layer-row">
+                  <button id="prop-bold" class="style-btn" title="Bold">B</button>
+                  <button id="prop-italic" class="style-btn" title="Italic">I</button>
+                  <button id="prop-underline" class="style-btn" title="Underline">U</button>
+                  <span class="spacer"></span>
+                  <button id="prop-align-left" class="style-btn" title="Left">&#9776;</button>
+                  <button id="prop-align-center" class="style-btn" title="Center">&#9776;</button>
+                  <button id="prop-align-right" class="style-btn" title="Right">&#9776;</button>
+                </div>
+                <div class="layer-row">
+                  <label>X</label>
+                  <input type="number" id="prop-x" style="width:60px"/>
+                  <label>Y</label>
+                  <input type="number" id="prop-y" style="width:60px"/>
+                </div>
+                <button id="prop-retranslate" class="btn-xs">Re-translate</button>
+              </div>
+            </div>
+
+            <!-- Layer list -->
+            <h3>Text Regions</h3>
+            <div id="layer-list"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /slide-content -->
+  </div><!-- /workspace -->
+
+  <!-- ═══════ EXPORT MODAL ═══════ -->
+  <div id="export-modal" class="modal hidden">
+    <div class="modal-content">
+      <h2>Export Translated Presentation</h2>
+      <div id="export-status">
+        <div class="spinner"></div>
+        <p>Building PPTX...</p>
+      </div>
+      <div id="export-done" class="hidden">
+        <p>Export complete!</p>
+        <a id="download-link" class="btn-primary" href="#" download>Download PPTX</a>
+        <button id="export-close" class="btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

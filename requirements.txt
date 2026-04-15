@@ -1,0 +1,23 @@
+python-pptx
+pillow
+google-cloud-vision
+deep-translator
+simple-lama-inpainting
+numpy
+scikit-learn
+scipy
+opencv-python-headless
+google-cloud-documentai
+python-dotenv
+lxml
+imagecodecs
+fastapi
+uvicorn[standard]
+sse-starlette
+jinja2
+aiofiles
+python-multipart
+google-cloud-translate
+comtypes; sys_platform == "win32"
+pywin32; sys_platform == "win32"
+pdf2image

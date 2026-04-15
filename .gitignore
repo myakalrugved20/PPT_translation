@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Secrets — NEVER commit
+.env
+*.json
+!requirements.json
+# explicit service-account safety net
+project-*.json
+
+# Runtime state
+sessions/
+*.log
+
+# Sample / generated PPTX files (keep repo small)
+*.pptx
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/
+
+# Build artifacts
+dist/
+build/
